@@ -20,9 +20,14 @@ def create_location_request(canonic_device_id, fcm_registration_id, request_uuid
 
     action_request = create_action_request(canonic_device_id, fcm_registration_id, request_uuid=request_uuid)
 
-    # Random values, can be arbitrary
-    action_request.action.locateTracker.lastHighTrafficEnablingTime.seconds = 1732120060
-    action_request.action.locateTracker.contributorType = DeviceUpdate_pb2.SpotContributorType.FMDN_ALL_LOCATIONS
+    # Shaped like the request the Find Hub web app sends (batchexecute rpcid SWJ22b): the requester is an
+    # ANDROID_DEVICE and locateTracker is present but EMPTY. Since ~2026-12-01 12:20 UTC the previous shape
+    # (requester SPOT_DEVICE, locateTracker with lastHighTrafficEnablingTime + contributorType) only gets the
+    # tracker's own stale report back, no crowdsourced ones (issue #127). scope.type stays SPOT_DEVICE: that is
+    # the tracker; requestMetadata.type is who is asking.
+    action_request.requestMetadata.type = DeviceUpdate_pb2.DeviceType.ANDROID_DEVICE
+    # SetInParent() makes the empty sub-message present; without it the request would carry no action at all.
+    action_request.action.locateTracker.SetInParent()
 
     # Convert to hex string
     hex_payload = serialize_action_request(action_request)
