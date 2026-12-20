@@ -402,8 +402,20 @@ class FcmPushClient:  # pylint:disable=too-many-instance-attributes
         salt_str: str,
         raw_data: bytes,
     ) -> bytes:
-        crypto_key = urlsafe_b64decode(crypto_key_str.encode("ascii"))
-        salt = urlsafe_b64decode(salt_str.encode("ascii"))
+        crypto_key_str = crypto_key_str.split(";")[0].strip()
+        salt_str = salt_str.split(";")[0].strip()
+        if crypto_key_str.startswith("dh="):
+            crypto_key_str = crypto_key_str[3:]
+        if salt_str.startswith("salt="):
+            salt_str = salt_str[5:]
+        crypto_key_clean = crypto_key_str.rstrip("=")
+        salt_clean = salt_str.rstrip("=")
+        crypto_key = urlsafe_b64decode(
+            crypto_key_clean.encode("ascii") + b"=" * (-len(crypto_key_clean) % 4)
+        )
+        salt = urlsafe_b64decode(
+            salt_clean.encode("ascii") + b"=" * (-len(salt_clean) % 4)
+        )
         der_data_str = credentials["keys"]["private"]
         der_data = urlsafe_b64decode(der_data_str.encode("ascii") + b"========")
         secret_str = credentials["keys"]["secret"]
