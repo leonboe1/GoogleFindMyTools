@@ -6,7 +6,31 @@ import undetected_chromedriver as uc
 import os
 import shutil
 import platform
+import subprocess
 import time
+
+def use_native_driver_on_apple_silicon():
+    """undetected_chromedriver always downloads the Intel (mac-x64) ChromeDriver on macOS,
+    which fails with "Bad CPU type in executable" on Apple Silicon without Rosetta."""
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        return
+
+    patch_exe = uc.Patcher.patch_exe
+
+    def set_platform_name(self):
+        self.platform_name = "mac-arm64"
+        self.exe_name %= ""
+
+    def patch_and_sign(self):
+        result = patch_exe(self)
+        # Patching the binary invalidates its signature, and macOS then refuses to run it
+        subprocess.run(["codesign", "--force", "--sign", "-", self.executable_path], check=True)
+        return result
+
+    uc.Patcher._set_platform_name = set_platform_name
+    uc.Patcher.patch_exe = patch_and_sign
+
+use_native_driver_on_apple_silicon()
 
 def find_chrome():
     """Find Chrome executable using known paths and system commands."""
